@@ -9,9 +9,10 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node scripts/copy-vendor.mjs && node scripts/extract-assets.mjs && node scripts/addThemes.cjs",
+    "build": "node scripts/copy-vendor.mjs && node scripts/extract-assets.mjs && node scripts/addThemes.cjs && node scripts/asset-version.mjs",
     "dev": "npm run build && netlify dev",
     "test": "node --test test/*.test.mjs",
+    "check": "npm run build && npm test",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:import-d1": "node scripts/import-d1.mjs",
     "gen:key": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\"",

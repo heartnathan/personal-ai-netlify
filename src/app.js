@@ -98,6 +98,11 @@ async function apiRoute(request, env, path, method) {
     // 與 Edge Function 共用同一組掛勾（src/chat_hooks.js），兩條路徑行為一致
     return handleChat(request, env, chatHooks(getDb(env)))
   }
+  if (path === '/api/client-error') {
+    if (method !== 'POST') return errorJson('Method not allowed', 405)
+    if (!(await requireAuth(request, env))) return errorJson('請先登入', 401, 'unauthorized')
+    return clientErrorRoute(request)
+  }
   if (path === '/api/image') {
     if (!['GET', 'POST'].includes(method)) return errorJson('Method not allowed', 405)
     if (!(await requireAuth(request, env))) return errorJson('請先登入', 401, 'unauthorized')
@@ -283,4 +288,28 @@ function preferredLang(request) {
   const accept = request.headers.get('accept-language') || ''
   if (/^zh-TW|zh-Hant/i.test(accept)) return 'zh-TW'
   return 'zh-TW'
+}
+// 前端錯誤回報：瀏覽器把未處理的錯誤送到這裡，寫進 Netlify Functions 日誌，方便對照使用者看到的錯誤。
+// 只記錄、不存資料庫；每筆截斷長度，避免日誌被灌爆。
+export async function clientErrorRoute(request) {
+  let body
+  try {
+    body = await readJsonBody(request)
+  } catch {
+    return errorJson('請求格式不正確', 400, 'invalid_body')
+  }
+  const list = Array.isArray(body && body.errors) ? body.errors.slice(0, 20) : [body]
+  for (const e of list) {
+    if (!e || typeof e !== 'object') continue
+    const clip = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').slice(0, n)
+    console.error('[client-error]', JSON.stringify({
+      where: clip(e.where, 80),
+      message: clip(e.message, 500),
+      stack: clip(e.stack, 1500),
+      url: clip(e.url, 200),
+      v: clip(e.v, 20),
+      at: clip(e.at, 40),
+    }))
+  }
+  return json({ ok: true })
 }

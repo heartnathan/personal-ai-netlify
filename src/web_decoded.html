@@ -2053,6 +2053,66 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
 <script>
 (function() {
 
+  // ── 錯誤回報 ─────────────────────────────────────────
+  // 以前很多 try/catch 直接吞掉錯誤，畫面只剩空白或「出錯了」，無從追查。
+  // reportError：寫進主控台、送到 /api/client-error（Netlify 日誌可查），visible=true 時在畫面下方顯示一條提示。
+  var errQueue = [], errSent = 0, errTimer = null, errSeen = {};
+  function errText(e) { return e && e.message ? String(e.message) : String(e || '未知錯誤'); }
+  function showErrorBanner(msg) {
+    try {
+      var bar = document.getElementById('ta-error-banner');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'ta-error-banner';
+        bar.setAttribute('role', 'alert');
+        bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:min(92vw,640px);z-index:99999;background:var(--elev,#222);color:var(--text,#fff);border:1px solid var(--red,#f87171);border-radius:10px;padding:10px 36px 10px 14px;font-size:0.85rem;box-shadow:0 6px 24px rgba(0,0,0,.35);word-break:break-word';
+        var x = document.createElement('button');
+        x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', '關閉');
+        x.style.cssText = 'position:absolute;right:8px;top:6px;background:none;border:0;color:inherit;font-size:1.1rem;cursor:pointer';
+        x.onclick = function() { bar.style.display = 'none'; };
+        var span = document.createElement('span'); span.className = 'ta-error-text';
+        bar.appendChild(span); bar.appendChild(x);
+        document.body.appendChild(bar);
+      }
+      bar.querySelector('.ta-error-text').textContent = msg;
+      bar.style.display = 'block';
+      clearTimeout(bar._t);
+      bar._t = setTimeout(function() { bar.style.display = 'none'; }, 12000);
+    } catch (e2) {}
+  }
+  function flushErrors() {
+    errTimer = null;
+    if (!errQueue.length || errSent >= 30) { errQueue = []; return; }
+    var batch = errQueue.splice(0, 20);
+    errSent += batch.length;
+    try {
+      fetch('/api/client-error', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ errors: batch }), keepalive: true }).catch(function() {});
+    } catch (e3) {}
+  }
+  function reportError(where, e, visible) {
+    var msg = errText(e);
+    try { console.error('[' + where + ']', e); } catch (e1) {}
+    var key = where + '|' + msg;
+    if (!errSeen[key]) {
+      errSeen[key] = 1;
+      var v = '';
+      try { var sc = document.querySelector('script[src*="app.js"]'); v = sc ? (/[?&]v=([^&]+)/.exec(sc.getAttribute('src')) || [])[1] || '' : ''; } catch (e4) {}
+      errQueue.push({ where: where, message: msg, stack: e && e.stack ? String(e.stack) : '', url: location.pathname, v: v, at: new Date().toISOString() });
+      if (!errTimer) errTimer = setTimeout(flushErrors, 1500);
+    }
+    if (visible) showErrorBanner((typeof visible === 'string' ? visible : '發生錯誤') + '：' + msg);
+  }
+  window.TA_REPORT_ERROR = reportError;
+  window.addEventListener('error', function(ev) {
+    if (!ev || !ev.error) return; // 圖片等資源載入失敗沒有 error 物件，不提示
+    reportError('window', ev.error, '程式錯誤');
+  });
+  window.addEventListener('unhandledrejection', function(ev) {
+    var r = ev && ev.reason;
+    if (r && (r.name === 'AbortError' || /abort/i.test(r.message || ''))) return;
+    reportError('promise', r, '程式錯誤');
+  });
+
   var currentChatId = Date.now().toString();
   var chats = {};
   try {
@@ -2660,7 +2720,7 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
         MM.available = items; MM.checked = {}; MM.fetched = true;
         renderModelManager();
         // 中繼資料能力已由伺服器記下：重新整理已加入模型的徽章
-        if (serverMode() && currentId) { try { await loadServerProviders(); } catch(e) {} }
+        if (serverMode() && currentId) { try { await loadServerProviders(); } catch(e) { reportError('loadServerProviders', e); } }
       }
       setProviderStatus('連線成功，取得 ' + items.length + ' 個模型' + (apply ? (ro ? '（環境變數供應商的模型清單請改 PROVIDER_N_MODELS / PROVIDER_N_EMBED_MODELS）' : '，在下方搜尋、篩選並勾選要加入的模型') : ''), false);
     } catch(e) {
@@ -3772,7 +3832,7 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
   }
   async function loadAgentsForComposer() {
     if (!serverMode()) return;
-    try { applyAgentsPayload(await storeFetch('GET', '/api/agents?lang=' + encodeURIComponent(agentLang()))); } catch(e) {}
+    try { applyAgentsPayload(await storeFetch('GET', '/api/agents?lang=' + encodeURIComponent(agentLang()))); } catch(e) { reportError('loadAgents', e); }
   }
   // 輸入框切換角色：記到伺服器（跨裝置），有預設模型就切換過去
   window.TA_AGENT_CHANGED = function(id) {
@@ -4118,7 +4178,7 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
     try {
       var st = (await storeFetch('GET', '/api/embeddings/status')).status;
       if (st.configured && st.pending) runEmbeddingBackfill(true);
-    } catch(e) {}
+    } catch(e) { reportError('embeddingsStatus', e); }
   }
 
   async function loadKeyStatus() {
@@ -4405,7 +4465,7 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
             '<a href="' + src + '" target="_blank" download="personal-ai-visual.jpg" class="topbar-action-btn" style="text-decoration:none;padding:3px 8px;font-size:0.7rem">' + artT('download') + '</a></div></div>';
         });
         return sanitizeHtml(rawHtml);
-      } catch(e) {}
+      } catch(e) { reportError('renderMarkdown', e); }
     }
     return sanitizeHtml(parseMarkdownFull(text));
   }
@@ -4583,7 +4643,10 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
         }
       });
       localStorage.setItem('ta_ai_chats', JSON.stringify(dump));
-    } catch(e) {}
+    } catch(e) {
+      var quota = e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''));
+      reportError('saveChats', e, quota ? '本機儲存空間已滿，對話只存在伺服器' : '儲存對話失敗');
+    }
     scheduleSync();
   }
   function emptyLocalProfile() {
@@ -4808,7 +4871,7 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
             var hArt = extractArtifact(m.content);
             if (hArt) appendArtifactChip(refs.contentCol, hArt);
           }
-        } catch(e) {}
+        } catch(e) { reportError('renderHistoryMessage', e, '有一則訊息無法顯示'); }
       }
     });
     scrollToEnd();
@@ -4926,9 +4989,9 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
     syncMeta.applying = true;
     try { saveDocuments(); } finally { syncMeta.applying = false; }
     saveSyncMeta();
-    try { renderKnowledgeList(); } catch(e) {}
-    try { renderSidebar(); } catch(e) {}
-    try { maybeBackfillEmbeddings(); } catch(e) {}
+    try { renderKnowledgeList(); } catch(e) { reportError('renderKnowledgeList', e); }
+    try { renderSidebar(); } catch(e) { reportError('renderSidebar', e); }
+    try { maybeBackfillEmbeddings(); } catch(e) { reportError('maybeBackfillEmbeddings', e); }
   }
   function docEditConfirmHtml(call) {
     var a = {};
@@ -4951,8 +5014,8 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
     syncMeta.applying = true;
     try { saveDocuments(); } finally { syncMeta.applying = false; }
     saveSyncMeta();
-    try { renderKnowledgeList(); } catch(e) {}
-    try { renderSidebar(); } catch(e) {}
+    try { renderKnowledgeList(); } catch(e) { reportError('renderKnowledgeList', e); }
+    try { renderSidebar(); } catch(e) { reportError('renderSidebar', e); }
   }
   // 工具建立資料夾（專案）後，放進本機專案清單（不觸發回寫）
   function applyServerProject(sp) {
@@ -4965,7 +5028,7 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
     syncMeta.applying = true;
     try { saveProjects(); } finally { syncMeta.applying = false; }
     saveSyncMeta();
-    try { renderSidebar(); } catch(e) {}
+    try { renderSidebar(); } catch(e) { reportError('renderSidebar', e); }
   }
   // 設定頁：網路搜尋工具開關（settings 的 tools.web，未設定＝開啟）；設定值由 loadDocToolsSetting 一起讀取（只打一次 /api/settings）
   function bindWebToolsToggle(st) {
@@ -5088,7 +5151,7 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
   async function streamToolRound(payload, tc) {
     var resp = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abortCtl ? abortCtl.signal : undefined, body: JSON.stringify(payload) });
     if (!resp.ok) { var ej = await resp.json().catch(function() { return {}; }); throw new Error(ej.message || ej.error || ('HTTP ' + resp.status)); }
-    var reader = resp.body.getReader(), dec = new TextDecoder(), buf = '', text = '', calls = [];
+    var reader = resp.body.getReader(), dec = new TextDecoder(), buf = '', text = '', calls = [], done = false;
     while (true) {
       var ch = await reader.read();
       if (ch.done) break;
@@ -5098,8 +5161,9 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
         var tr = lines[j].trim();
         if (!tr.startsWith('data:')) continue;
         var ds = tr.replace(/^data:\s*/, '');
-        if (ds === '[DONE]') continue;
+        if (ds === '[DONE]') { done = true; continue; }
         var p; try { p = JSON.parse(ds); } catch(e) { continue; }
+        if (p.choices && p.choices[0] && p.choices[0].finish_reason) done = true;
         if (p.error) throw new Error(typeof p.error === 'string' ? p.error : (p.error.message || '供應商錯誤'));
         var d = p.content;
         if (!d && p.choices && p.choices[0]) {
@@ -5110,7 +5174,11 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
         if (d) { text += d; if (tc) { tc.innerHTML = renderMarkdown(text) + '<span class="pulse-cursor"></span>'; scrollToEnd(); } }
       }
     }
-    if (tc) tc.innerHTML = renderMarkdown(text);
+    if (!done) {
+      reportError('toolRoundTruncated', new Error('stream ended without [DONE] or finish_reason'));
+      if (!text && !calls.filter(Boolean).length) throw new Error('連線在工具回合完成前中斷（可能是伺服器逾時或網路不穩），請重試');
+    }
+    if (tc) tc.innerHTML = renderMarkdown(text) + (done ? '' : '<div class="msg-time" style="color:var(--red)">連線提早結束，回答可能不完整</div>');
     return { resp: resp, text: text, calls: calls.filter(Boolean) };
   }
   function mergeSources(a, b) {
@@ -6024,6 +6092,7 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
       var decoder = new TextDecoder();
       var buffer = '';
       var srcHeader = response.headers.get('x-sources') || '';
+      var streamDone = false; // 收到 [DONE] 或 finish_reason：用來分辨正常結束與半路斷線
       var streamErr = null; // 串流中的供應商錯誤：之前被 try/catch 吞掉，畫面只剩空白回答
       var searchCtx = null; // 首輪網頁搜尋結果（伺服器以 SSE 事件送來），工具回合原樣回傳
       var firstSearchStatus = response.headers.get('x-search-status') || '';
@@ -6040,9 +6109,11 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
           var trimmed = lines[i].trim();
           if (!trimmed || !trimmed.startsWith('data:')) continue;
           var dataStr = trimmed.replace(/^data:\s*/, '');
-          if (dataStr === '[DONE]') continue;
+          if (dataStr === '[DONE]') { streamDone = true; continue; }
+          var p;
+          try { p = JSON.parse(dataStr); } catch(eParse) { continue; } // 非 JSON 的 keep-alive 等，略過
           try {
-            var p = JSON.parse(dataStr);
+            if (p.choices && p.choices[0] && p.choices[0].finish_reason) streamDone = true;
             if (p.sources) sources = p.sources;
             if (Array.isArray(p.search_context)) searchCtx = p.search_context;
             if (p.profile) saveLocalProfile(p.profile);
@@ -6061,11 +6132,26 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
                 scrollToEnd();
               }
             }
-          } catch(e) {}
+          } catch(eLine) { reportError('streamLine', eLine); }
         }
+        if (streamErr) break;
       }
-      if (streamErr) throw streamErr;
-      if (textContainer) textContainer.innerHTML = renderMarkdown(fullText);
+      if (streamErr) {
+        // 已經收到部分回答時保留它，錯誤附在後面，不讓整段消失
+        if (fullText && chats[currentChatId]) {
+          chats[currentChatId].messages.push({ role: 'ai', content: fullText, sources: sources || [], at: Date.now(), mid: aiMid });
+          saveChats();
+          if (textContainer) textContainer.innerHTML = renderMarkdown(fullText) + '<div style="color:var(--red);font-weight:600;margin-top:8px">' + t('error') + ': ' + escapeHtml(streamErr.message) + '</div>';
+          textContainer = null;
+        }
+        throw streamErr;
+      }
+      if (!streamDone) {
+        reportError('streamTruncated', new Error('stream ended without [DONE] or finish_reason'));
+        if (!fullText && !toolCalls.length) throw new Error('連線在回答完成前中斷（可能是伺服器逾時或網路不穩），請重試');
+      }
+      if (!fullText && !toolCalls.filter(Boolean).length) throw new Error('模型沒有回傳任何內容。可換一個模型，或檢查供應商設定與額度');
+      if (textContainer) textContainer.innerHTML = renderMarkdown(fullText) + (streamDone ? '' : '<div class="msg-time" style="color:var(--red)">連線提早結束，回答可能不完整</div>');
       if (toolCalls.length) {
         // 工具：唯讀文件工具直接執行，其餘顯示確認卡；結果送回模型繼續回答（最多 8 回合，用完強制回答）
         if (fullText) { chats[currentChatId].messages.push({ role: 'ai', content: fullText, sources: [], at: Date.now(), mid: aiMid }); saveChats(); }
@@ -7765,12 +7851,12 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
       if (d.ok && d.chat) {
         shareReadOnly = true;
         currentChatId = 'shared_' + m[1];
-        chats[currentChatId] = { title: d.chat.title || 'Compartida', messages: d.chat.messages || [], readOnly: true };
+        chats[currentChatId] = { title: d.chat.title || '分享的對話', messages: d.chat.messages || [], readOnly: true };
         loadChatView();
         var inp = document.getElementById('prompt-input');
-        if (inp) { inp.disabled = true; inp.placeholder = 'Conversación compartida (solo lectura)'; }
+        if (inp) { inp.disabled = true; inp.placeholder = '分享的對話（唯讀）'; }
       }
-    } catch(e) {}
+    } catch(e) { reportError('loadShared', e, '無法載入分享的對話'); }
   }
 
   function initApp() {

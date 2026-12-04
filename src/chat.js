@@ -1,3 +1,4 @@
+import { guardStream, streamIdleMs } from './stream_guard.js'
 import {
   MAX_HISTORY_MESSAGES,
   MAX_MESSAGE_CHARS,
@@ -635,7 +636,7 @@ export async function handleChat(request, env, { resolveProvider, loadContext, r
     upstreamBody.max_tokens = Math.min(chatMaxTokensCap(env), upstreamBody.max_tokens * 4)
     return callUpstream()
   }
-  const body0 = withSearchContext(budgetRetryStream(upstream.body, { canGrow, refetch, budget: () => upstreamBody.max_tokens }), searchResults, toolRound)
+  const body0 = withSearchContext(guardStream(budgetRetryStream(upstream.body, { canGrow, refetch, budget: () => upstreamBody.max_tokens }), { idleMs: streamIdleMs(env) }), searchResults, toolRound)
   return new Response(persist ? persistStream(body0, persist, sources, { saveReply, waitUntil }) : body0, { headers })
 }
 

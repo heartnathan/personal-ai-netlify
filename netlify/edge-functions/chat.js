@@ -25,7 +25,7 @@ export default async (request, context) => {
         waitUntil: context && context.waitUntil ? (p) => context.waitUntil(p) : undefined,
       }))
     } catch (err) {
-      console.error('chat failed', err && err.message)
+      console.error('chat failed', err && err.stack ? err.stack : err)
       response = errorJson('伺服器發生錯誤', 500, 'internal_error')
     }
   }
