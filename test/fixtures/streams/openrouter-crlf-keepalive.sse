@@ -1,0 +1,12 @@
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+data:{"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"content": "第一句。"}, "finish_reason": null}]}
+
+data:{"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"content": "第二句。"}, "finish_reason": null}]}
+
+data:{"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+
+data: [DONE]
+

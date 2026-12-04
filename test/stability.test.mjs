@@ -13,6 +13,7 @@ import app from '../src/app.js'
 import { createSession } from '../src/auth.js'
 import { guardStream } from '../src/stream_guard.js'
 import { extractAssets } from '../scripts/extract-assets.mjs'
+import { boot } from './helpers/frontend-harness.mjs'
 import { readWebSource, webScriptFiles } from '../scripts/web-source.mjs'
 
 const root = path.resolve(new URL('..', import.meta.url).pathname)
@@ -76,6 +77,20 @@ test('guardStream: no bytes for idleMs becomes an upstream_idle error', async ()
   assert.ok(out.trimEnd().endsWith('data: [DONE]'))
 })
 
+test('guardStream: long keep-alive comments before data are not mistaken for a non-SSE body', async () => {
+  const pad = ': keep-alive\n\n'.repeat(600)
+  const src = new ReadableStream({ start(c) { c.enqueue(enc.encode(pad)); c.enqueue(enc.encode('data: {"content":"ok"}\n\ndata: [DONE]\n\n')); c.close() } })
+  const out = await readAll(guardStream(src, { log() {} }))
+  assert.doesNotMatch(out, /upstream_not_sse/)
+})
+
+test('guardStream: JSON error body with no data: lines becomes an upstream_not_sse error', async () => {
+  const src = new ReadableStream({ start(c) { c.enqueue(enc.encode('{"error":{"message":"Invalid API key"}}')); c.close() } })
+  const out = await readAll(guardStream(src, { log() {} }))
+  assert.match(out, /upstream_not_sse/)
+  assert.match(out, /Invalid API key/)
+})
+
 // ---- 前端錯誤回報端點 ----
 
 const envBase = () => ({ APP_PASSWORD: 'pw', AUTH_SECRET: 'test-secret-that-is-long-enough-123456', ENCRYPTION_KEY: Buffer.alloc(32, 4).toString('base64') })
@@ -99,68 +114,6 @@ test('POST /api/client-error: requires login, logs clipped entries', async () =>
 })
 
 // ---- 前端（jsdom）：錯誤要看得見 ----
-
-async function makeDb() {
-  const pg = new PGlite({ extensions: { pg_trgm } })
-  await pg.exec(read('db/migrations/0001_init.sql'))
-  await pg.exec(read('db/migrations/0003_model_kinds.sql'))
-  return {
-    query: async (text, params = []) => (await pg.query(text, params)).rows,
-    tx: (st) => pg.transaction(async (t) => { const out = []; for (const [q, p] of st) out.push((await t.query(q, p || [])).rows); return out }),
-  }
-}
-
-async function boot(upstreamFn) {
-  const db = await makeDb()
-  const env = { ...envBase(), __db: db }
-  const cookie = `__Host-session=${encodeURIComponent(await createSession(env, 1))}`
-  const clientErrors = []
-  const serverCall = async (url, init = {}) => {
-    const headers = new Headers(init.headers || {})
-    headers.set('cookie', cookie)
-    if (init.method && init.method !== 'GET') headers.set('origin', 'https://example.com')
-    if (String(url).includes('/api/client-error')) clientErrors.push(...JSON.parse(init.body).errors)
-    return app.fetch(new Request(new URL(url, 'https://example.com/'), { method: init.method || 'GET', headers, body: init.body }), env)
-  }
-  const prov = await (await serverCall('/api/providers', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '自建', base_url: 'https://llm.example.com/v1', models: ['m1'] }) })).json()
-  const pid = prov.provider.id
-  const originalFetch = globalThis.fetch
-  globalThis.fetch = async (url, init) => {
-    const body = JSON.parse(init.body)
-    if (body.stream === false) return Response.json({ choices: [{ message: { content: '{"memories":[]}' } }] })
-    return new Response(upstreamFn(body), { headers: { 'content-type': 'text/event-stream' } })
-  }
-  const dom = new JSDOM('<!DOCTYPE html><html><body><div id="app"></div></body></html>', { url: 'https://example.com/', runScripts: 'outside-only', pretendToBeVisual: true })
-  const w = dom.window
-  w.fetch = async (input, init = {}) => {
-    const res = await serverCall(typeof input === 'string' ? input : input.url, init)
-    return new Response(await res.arrayBuffer(), { status: res.status, headers: res.headers })
-  }
-  Object.assign(w, {
-    TextDecoder, TextEncoder, ReadableStream, TA_GEO: {}, scrollTo: () => {}, confirm: () => true, alert: () => {},
-    matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }),
-    marked: { parse: (t) => String(t), setOptions() {}, use() {}, Renderer: function () {} },
-  })
-  w.console.error = () => {}
-  w.HTMLElement.prototype.scrollIntoView = function () {}
-  w.HTMLElement.prototype.scrollTo = function () {}
-  for (const f of ['i18n/zh-TW.js', 'i18n.js', 'app.js', 'prompts.js']) {
-    if (fs.existsSync(path.join(root, 'public/assets', f))) w.eval(read('public/assets/' + f))
-  }
-  w.document.dispatchEvent(new w.Event('DOMContentLoaded'))
-  w.dispatchEvent(new w.Event('load'))
-  await waitFor(() => w.document.querySelector(`[data-model="${pid}|m1"]`))
-  const send = (text) => {
-    w.document.querySelector(`[data-model="${pid}|m1"]`).click()
-    const inp = w.document.getElementById('prompt-input')
-    inp.value = text
-    inp.dispatchEvent(new w.Event('input', { bubbles: true }))
-    w.document.getElementById('send-btn').click()
-  }
-  const lastAi = () => { const els = w.document.querySelectorAll('.msg-row.ai'); return els.length ? els[els.length - 1].textContent : '' }
-  const close = async () => { await sleep(500); globalThis.fetch = originalFetch; w.close() }
-  return { w, send, lastAi, clientErrors, close }
-}
 
 test('frontend: upstream drops mid-answer → partial answer kept and a readable error shown', async () => {
   const env = await boot(() => {

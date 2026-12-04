@@ -1,0 +1,20 @@
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"role": "assistant", "content": null, "tool_calls": [{"index": 0, "id": "call_AAA", "type": "function", "function": {"name": "docs__list", "arguments": ""}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{\"pro"}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "ject_id\""}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": ":\"p1\"}"}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "id": "call_BBB", "type": "function", "function": {"name": "docs__search", "arguments": ""}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "function": {"arguments": "{\"query\""}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "function": {"arguments": ":\"小"}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "function": {"arguments": "花\"}"}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}
+
+data: [DONE]
+

@@ -1,0 +1,6 @@
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"content": "這段回答寫到一半"}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {}, "finish_reason": "length"}]}
+
+data: [DONE]
+

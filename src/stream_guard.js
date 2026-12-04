@@ -20,8 +20,12 @@ function errorEvent(message, code) {
 export function guardStream(stream, { idleMs = STREAM_IDLE_MS, log = (m) => console.error(m) } = {}) {
   if (!stream) return stream
   const enc = new TextEncoder()
+  const dec = new TextDecoder()
   const reader = stream.getReader()
   let closed = false
+  let sawData = false // 有沒有出現過任何 data: 行
+  let tail = ''
+  let head = '' // 還沒看到 data: 之前的前 4KB，用來辨認「用 SSE 標頭回傳的 JSON 錯誤」
   const fail = (controller, message, code) => {
     if (closed) return
     closed = true
@@ -44,9 +48,19 @@ export function guardStream(stream, { idleMs = STREAM_IDLE_MS, log = (m) => cons
           return
         }
         if (r.done) {
+          if (!sawData && head.trim()) {
+            fail(controller, nonSseMessage(head), 'upstream_not_sse')
+            return
+          }
           closed = true
           controller.close()
           return
+        }
+        if (!sawData) {
+          const text = dec.decode(r.value, { stream: true })
+          if (head.length < 4096) head += text
+          tail = (tail + text).slice(-64) // 跨片段的「data:」也找得到
+          if (/(^|\n)\s*data:/.test(head) || /(^|\n)\s*data:/.test(tail)) sawData = true
         }
         controller.enqueue(r.value)
       } catch (err) {
@@ -61,4 +75,15 @@ export function guardStream(stream, { idleMs = STREAM_IDLE_MS, log = (m) => cons
       try { Promise.resolve(reader.cancel(reason)).catch(() => {}) } catch {}
     },
   })
+}
+
+// 上游宣稱是串流卻沒有任何 data: 行（常見於代理把 JSON 錯誤用 text/event-stream 回傳）
+export function nonSseMessage(text) {
+  const t = String(text || '').trim()
+  try {
+    const j = JSON.parse(t)
+    const m = j && (j.error && (j.error.message || j.error) || j.message || j.detail)
+    if (m) return '供應商錯誤：' + (typeof m === 'string' ? m : JSON.stringify(m)).slice(0, 300)
+  } catch {}
+  return '供應商回傳的不是串流格式：' + t.replace(/\s+/g, ' ').slice(0, 200)
 }

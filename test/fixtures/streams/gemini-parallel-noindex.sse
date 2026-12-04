@@ -1,0 +1,6 @@
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": [{"id": "function-call-1", "type": "function", "function": {"name": "docs__list", "arguments": "{\"project_id\":\"p1\"}"}}]}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"tool_calls": [{"id": "function-call-2", "type": "function", "function": {"name": "docs__search", "arguments": "{\"query\":\"小花\"}"}}]}, "finish_reason": "tool_calls"}]}
+
+data: [DONE]
+

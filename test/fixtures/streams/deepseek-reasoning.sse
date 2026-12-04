@@ -1,0 +1,14 @@
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"role": "assistant", "content": null, "reasoning_content": ""}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"content": null, "reasoning_content": "使用者"}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"content": null, "reasoning_content": "問天氣"}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"content": "答案", "reasoning_content": null}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"content": "是 42。", "reasoning_content": null}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+
+data: [DONE]
+

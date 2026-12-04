@@ -1,0 +1,4 @@
+data: {"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1764800000, "model": "m1", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "", "tool_calls": [{"id": "aB3dE5gH7", "function": {"name": "docs__list", "arguments": "{\"project_id\": \"p1\"}"}, "index": 0}]}, "finish_reason": "tool_calls"}]}
+
+data: [DONE]
+

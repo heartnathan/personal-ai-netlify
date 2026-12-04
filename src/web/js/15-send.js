@@ -137,6 +137,7 @@
       var decoder = new TextDecoder();
       var buffer = '';
       var srcHeader = response.headers.get('x-sources') || '';
+      var cutByLength = false; // finish_reason=length：回答被輸出上限截斷
       var streamDone = false; // 收到 [DONE] 或 finish_reason：用來分辨正常結束與半路斷線
       var streamErr = null; // 串流中的供應商錯誤：之前被 try/catch 吞掉，畫面只剩空白回答
       var searchCtx = null; // 首輪網頁搜尋結果（伺服器以 SSE 事件送來），工具回合原樣回傳
@@ -158,7 +159,7 @@
           var p;
           try { p = JSON.parse(dataStr); } catch(eParse) { continue; } // 非 JSON 的 keep-alive 等，略過
           try {
-            if (p.choices && p.choices[0] && p.choices[0].finish_reason) streamDone = true;
+            if (p.choices && p.choices[0] && p.choices[0].finish_reason) { streamDone = true; if (p.choices[0].finish_reason === 'length') cutByLength = true; }
             if (p.sources) sources = p.sources;
             if (Array.isArray(p.search_context)) searchCtx = p.search_context;
             if (p.profile) saveLocalProfile(p.profile);
@@ -196,7 +197,7 @@
         if (!fullText && !toolCalls.length) throw new Error('連線在回答完成前中斷（可能是伺服器逾時或網路不穩），請重試');
       }
       if (!fullText && !toolCalls.filter(Boolean).length) throw new Error('模型沒有回傳任何內容。可換一個模型，或檢查供應商設定與額度');
-      if (textContainer) textContainer.innerHTML = renderMarkdown(fullText) + (streamDone ? '' : '<div class="msg-time" style="color:var(--red)">連線提早結束，回答可能不完整</div>');
+      if (textContainer) textContainer.innerHTML = renderMarkdown(fullText) + (!streamDone ? '<div class="msg-time" style="color:var(--red)">連線提早結束，回答可能不完整</div>' : cutByLength ? '<div class="msg-time" style="color:var(--red)">' + LENGTH_CUT_NOTE + '</div>' : '');
       if (toolCalls.length) {
         // 工具：唯讀文件工具直接執行，其餘顯示確認卡；結果送回模型繼續回答（最多 8 回合，用完強制回答）
         if (fullText) { chats[currentChatId].messages.push({ role: 'ai', content: fullText, sources: [], at: Date.now(), mid: aiMid }); saveChats(); }

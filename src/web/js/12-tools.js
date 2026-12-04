@@ -207,6 +207,7 @@
       if (abortCtl && abortCtl.signal) abortCtl.signal.addEventListener('abort', function() { resolve({ allowed: false, box: box, aborted: true }); });
     });
   }
+  var LENGTH_CUT_NOTE = '回答達到輸出長度上限而被截斷。可請模型「繼續」，或提高 CHAT_MAX_TOKENS';
   function newMid() { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // 工具回合上限：第 MAX_TOOL_ROUNDS 回合的後續請求不再送工具（tools_exhausted），強制模型根據已取得的結果回答
   var MAX_TOOL_ROUNDS = 8;
@@ -260,7 +261,7 @@
   async function streamToolRound(payload, tc) {
     var resp = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abortCtl ? abortCtl.signal : undefined, body: JSON.stringify(payload) });
     if (!resp.ok) { var ej = await resp.json().catch(function() { return {}; }); throw new Error(ej.message || ej.error || ('HTTP ' + resp.status)); }
-    var reader = resp.body.getReader(), dec = new TextDecoder(), buf = '', text = '', calls = [], done = false;
+    var reader = resp.body.getReader(), dec = new TextDecoder(), buf = '', text = '', calls = [], done = false, cut = false;
     while (true) {
       var ch = await reader.read();
       if (ch.done) break;
@@ -272,7 +273,7 @@
         var ds = tr.replace(/^data:\s*/, '');
         if (ds === '[DONE]') { done = true; continue; }
         var p; try { p = JSON.parse(ds); } catch(e) { continue; }
-        if (p.choices && p.choices[0] && p.choices[0].finish_reason) done = true;
+        if (p.choices && p.choices[0] && p.choices[0].finish_reason) { done = true; if (p.choices[0].finish_reason === 'length') cut = true; }
         if (p.error) throw new Error(typeof p.error === 'string' ? p.error : (p.error.message || '供應商錯誤'));
         var d = p.content;
         if (!d && p.choices && p.choices[0]) {
@@ -287,7 +288,7 @@
       reportError('toolRoundTruncated', new Error('stream ended without [DONE] or finish_reason'));
       if (!text && !calls.filter(Boolean).length) throw new Error('連線在工具回合完成前中斷（可能是伺服器逾時或網路不穩），請重試');
     }
-    if (tc) tc.innerHTML = renderMarkdown(text) + (done ? '' : '<div class="msg-time" style="color:var(--red)">連線提早結束，回答可能不完整</div>');
+    if (tc) tc.innerHTML = renderMarkdown(text) + (!done ? '<div class="msg-time" style="color:var(--red)">連線提早結束，回答可能不完整</div>' : cut ? '<div class="msg-time" style="color:var(--red)">' + LENGTH_CUT_NOTE + '</div>' : '');
     return { resp: resp, text: text, calls: calls.filter(Boolean) };
   }
   function mergeSources(a, b) {
