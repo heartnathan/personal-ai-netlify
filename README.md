@@ -79,7 +79,7 @@ src/memory_suggest.js                  記憶建議
 src/backup.js                          匯出與還原
 src/repo/                              providers / entities / conversations / files / context / login
 src/migrate/d1.js                      舊 D1 sync_items → Neon
-src/web_decoded.html                   前端原始檔（npm run build 產生 public/assets）
+src/web/                               前端原始檔：page.html 外殼、styles.css、markup.html、js/NN-*.js（npm run build 產生 public/assets）
 db/migrations/                         0001 基礎資料表、0002 向量、0003 模型分聊天／嵌入、0004 中文斷詞＋BM25（僅 Neon）
 scripts/                               migrate、D1 匯入、rekey、bucket CORS、前端建置
 test/                                  node:test；資料庫測試以 PGlite 實跑 SQL，前端以 jsdom
@@ -165,9 +165,10 @@ test/                                  node:test；資料庫測試以 PGlite 實
 
 ```bash
 npm install
-npm test                 # 81 項；不需要真的資料庫（PGlite）
+npm test                 # 不需要真的資料庫（PGlite）
+npm run check            # 建置＋測試；改前端後務必跑，產物與原始檔不一致會失敗
 npm run gen:key          # 產生 ENCRYPTION_KEY
-npm run build            # 由 src/web_decoded.html 產生 public/
+npm run build            # 由 src/web/ 產生 public/（不要直接改 public/assets/app.js）
 DATABASE_URL=... npm run db:migrate
 npm run dev              # netlify dev
 ```

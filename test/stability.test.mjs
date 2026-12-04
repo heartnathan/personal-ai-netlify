@@ -13,6 +13,7 @@ import app from '../src/app.js'
 import { createSession } from '../src/auth.js'
 import { guardStream } from '../src/stream_guard.js'
 import { extractAssets } from '../scripts/extract-assets.mjs'
+import { readWebSource, webScriptFiles } from '../scripts/web-source.mjs'
 
 const root = path.resolve(new URL('..', import.meta.url).pathname)
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8')
@@ -30,15 +31,25 @@ async function readAll(stream) {
 
 // ---- 建置防呆 ----
 
-test('build: committed public/assets/app.js matches src/web_decoded.html (do not edit the build output by hand)', () => {
-  const { js } = extractAssets(read('src/web_decoded.html'))
+test('build: committed public/assets/app.js matches the frontend source in src/web/ (do not edit the build output by hand)', () => {
+  const { js } = extractAssets(readWebSource())
   const committed = read('public/assets/app.js')
-  assert.ok(committed === js, 'public/assets/app.js 與 src/web_decoded.html 不一致：請改 src/web_decoded.html 後執行 npm run build，不要直接改產物')
+  assert.ok(committed === js, 'public/assets/app.js 與 src/web/ 原始檔不一致：請改 src/web/ 後執行 npm run build，不要直接改產物')
 })
 
 test('build: app.js parses as JavaScript', () => {
-  const { js } = extractAssets(read('src/web_decoded.html'))
+  const { js } = extractAssets(readWebSource())
   assert.doesNotThrow(() => new vm.Script(js, { filename: 'app.js' }))
+})
+
+test('build: src/web layout — single-file source is gone, script parts are ordered and non-empty', () => {
+  assert.ok(!fs.existsSync(path.join(root, 'src/web_decoded.html')), '前端已拆到 src/web/，不要再新增 src/web_decoded.html')
+  const files = webScriptFiles()
+  assert.ok(files.length >= 10)
+  assert.ok(files[0].startsWith('00-'))
+  for (const f of files) assert.ok(read('src/web/js/' + f).trim().length > 0, f + ' 是空的')
+  assert.ok(read('src/web/js/' + files[0]).startsWith('(function() {'))
+  assert.ok(read('src/web/js/' + files[files.length - 1]).trimEnd().endsWith('})();'))
 })
 
 // ---- 串流保護 ----

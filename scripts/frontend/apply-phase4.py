@@ -1,3 +1,4 @@
+# 歷史遷移腳本：當時前端是單檔 src/web_decoded.html，現已拆到 src/web/，此腳本不再適用、僅留作紀錄。
 # 第四階段前端修改（一次性；保留以便追溯）。在專案根目錄執行：python3 scripts/frontend/apply-phase4.py
 f = open('scripts/frontend/skills-memory.js').read()
 p = 'src/web_decoded.html'

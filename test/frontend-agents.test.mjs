@@ -12,6 +12,7 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 import app from '../src/app.js'
 import { createSession } from '../src/auth.js'
 import { getSettings } from '../src/repo/entities.js'
+import { readWebSource } from '../scripts/web-source.mjs'
 import { BUILTIN_AGENTS } from '../src/agents.js'
 
 const root = path.resolve(new URL('..', import.meta.url).pathname)
@@ -39,10 +40,10 @@ test('prompts.js zh roles match server built-in agents (zh-TW)', () => {
     if (b.prompt['zh-TW']) assert.ok(src.includes(b.prompt['zh-TW']), `prompts.js 的 ${b.id} 提示與伺服器不同`)
   }
   // 原始檔與產物一致
-  const html = read('src/web_decoded.html')
+  const html = readWebSource()
   const js = read('public/assets/app.js')
   for (const s of ['provider-list', 'mm-avail-list', 'data-mm-probe', 'pane-agents', 'pane-tool-rules', 'x-tool-policies', 'NO_VISION_MSG']) {
-    assert.ok(html.includes(s), `web_decoded.html 缺少 ${s}`)
+    assert.ok(html.includes(s), `src/web 前端原始檔缺少 ${s}`)
     assert.ok(js.includes(s), `app.js 缺少 ${s}（請跑 npm run build）`)
   }
 })

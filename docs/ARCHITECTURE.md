@@ -258,7 +258,7 @@ Edge Functions（[limits](https://docs.netlify.com/build/edge-functions/limits/)
 
 ## 4. 前端改動範圍（第二階段）
 
-前端是單檔 `src/web_decoded.html`（約 31 萬字元），localStorage 鍵約 30 個。策略：**伺服器為主、localStorage 只當快取與離線暫存**，新增一個 `api` 小模組集中所有請求。
+前端原本是單檔 `src/web_decoded.html`（約 31 萬字元，2026-12 已依功能拆到 `src/web/`，見 `src/web/README.md`），localStorage 鍵約 30 個。策略：**伺服器為主、localStorage 只當快取與離線暫存**，新增一個 `api` 小模組集中所有請求。
 
 | 現有 localStorage | 改成 |
 |---|---|
