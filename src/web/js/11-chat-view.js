@@ -3,6 +3,7 @@
     // 專案只有一個對話：在專案裡按「新對話」＝離開專案、開一般對話
     if (currentProjectId) { currentProjectId = null; try { localStorage.removeItem('ta_project_active'); } catch(eNp) {} }
     currentChatId = Date.now().toString();
+    closeMainPage(true);
     loadChatView();
     renderSidebar();
     updateTempBadge();

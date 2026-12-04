@@ -163,7 +163,7 @@
       { id: 'temp', label: t('tempChat'), hint: '⌘⇧N', run: startTempChat },
       { id: 'settings', label: t('settings'), hint: '⌘,', run: function() { openSettingsModal('pane-general'); } },
       { id: 'export', label: t('exportChat'), run: exportChat },
-      { id: 'search', label: t('searchPh'), run: function() { var s = document.getElementById('history-search'); if (s) { toggleSidebar(true); s.focus(); } } }
+      { id: 'search', label: t('searchPh'), run: function() { if (isDesktop()) setSidebarCollapsed(false); else toggleSidebar(true); showHistorySearch(true); } }
     ];
   }
   function renderCommandPalette(q) {

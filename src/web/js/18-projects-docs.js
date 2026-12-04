@@ -65,8 +65,7 @@
     currentProjectId = p ? p.id : null;
     try { if (currentProjectId) localStorage.setItem('ta_project_active', currentProjectId); else localStorage.removeItem('ta_project_active'); } catch(eS) {}
     if (p && p.role && window.TAP && TAP._ && TAP._.setRole) { try { TAP._.setRole(p.role); } catch(eR) {} }
-    sidebarView = 'chats';
-    setSidebarView('chats');
+    closeMainPage(true);
     if (p) openProjectChat(p.id);
     else {
       // 離開專案：回到一般的新對話

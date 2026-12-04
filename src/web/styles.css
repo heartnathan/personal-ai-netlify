@@ -1220,3 +1220,83 @@ body:has(.art-panel.open) .tap-builder-pill { width: 32px; padding: 0; justify-c
   .dock-pill { font-size: var(--fs-m); padding: 6px 10px; }
   .dock-btn, .send-submit-btn { width: 32px; height: 32px; }
 }
+
+/* ===== 側邊欄版面（2026-12）：上下各一列、聊天標題單行、可拖曳加寬、可收合；專案／文件／Prompts 在主畫面 ===== */
+.ta-sidebar { position: relative; }
+.sb-top { display: flex; align-items: center; gap: 2px; padding: 10px 8px 6px; }
+.sb-top .brand-logo { flex: 0 0 auto; padding: 2px; border-radius: 8px; }
+.sb-top .brand-avatar { width: 26px; height: 26px; }
+.sb-top .new-chat-btn { flex: 1 1 auto; min-width: 0; margin: 0 2px; padding: 6px 8px; min-height: 34px; width: auto; }
+.sb-top .new-chat-btn .nc-main { gap: 8px; overflow: hidden; }
+.sb-top .new-chat-btn .nc-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-icon-btn { flex: 0 0 auto; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.sb-icon-btn:hover { background: var(--hover); color: var(--text); }
+.sb-icon-btn[aria-expanded="true"] { background: var(--active); color: var(--text); }
+.sb-icon-btn:focus-visible, .sb-nav-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.history-search-box { padding: 0 8px 6px; }
+.history-search-box[hidden] { display: none; }
+.history-search-input { padding: 6px 10px; }
+.sb-nav { display: flex; gap: 2px; padding: 0 8px 6px; border-bottom: 1px solid var(--line); }
+.sb-nav-btn { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 4px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-m); font-weight: 500; cursor: pointer; white-space: nowrap; }
+.sb-nav-btn span { overflow: hidden; text-overflow: ellipsis; }
+.sb-nav-btn:hover { background: var(--hover); color: var(--text); }
+.sb-nav-btn.active { background: var(--active); color: var(--text); }
+
+/* 聊天記錄：標題只佔一行，操作按鈕只在滑過／聚焦時出現（不再擠掉標題寬度） */
+.history-list { padding: 4px 8px 8px; gap: 0; }
+.history-section-title { padding: 10px 8px 2px; }
+.sb-section-head { display: flex; align-items: center; justify-content: space-between; }
+.sb-section-link { border: 0; background: none; color: var(--dim); font: inherit; font-size: 0.68rem; cursor: pointer; padding: 0 2px; text-transform: none; letter-spacing: 0; }
+.sb-section-link:hover { color: var(--text); }
+.history-item { min-height: 32px; padding: 6px 8px; gap: 4px; }
+.history-title, .doc-title {
+  display: block; -webkit-line-clamp: unset; -webkit-box-orient: unset;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35;
+}
+.history-item .history-del-btn { display: none; flex: 0 0 auto; opacity: 1; padding: 2px 5px; }
+.history-item:hover .history-del-btn, .history-item:focus-within .history-del-btn { display: inline-flex; }
+@media (hover: none) { .history-item.active .history-del-btn { display: inline-flex; } }
+.proj-shortcut { gap: 8px; justify-content: flex-start; }
+.proj-shortcut .proj-ico { flex: 0 0 auto; }
+
+/* 底部一列：帳戶（名稱單行）、設定、語言 */
+.sb-foot { padding: 6px 8px; border-top: 1px solid var(--line); }
+.sb-foot .sb-account { margin: 0; padding: 0; border-top: 0; gap: 2px; }
+.sb-account .user-pill { display: flex; align-items: center; gap: 8px; padding: 4px 6px; min-width: 0; }
+.sb-account .user-pill .avatar-letter { flex: 0 0 auto; }
+.user-pill-text { min-width: 0; text-align: left; }
+.user-pill-text .user-info-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-foot .user-info-tier { display: none; }
+.sb-foot .lang-picker { margin-top: 0; }
+.sb-account .lang-picker-btn .lang-opt-name { display: none; }
+
+/* 拖曳調整寬度 */
+.sb-resizer { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 5; touch-action: none; }
+.sb-resizer:hover, .sb-resizer:focus-visible, html.sb-resizing .sb-resizer { background: color-mix(in srgb, var(--blue) 45%, transparent); outline: none; }
+html.sb-resizing, html.sb-resizing * { cursor: col-resize !important; user-select: none !important; }
+@media (max-width: 860px) { .sb-resizer { display: none; } }
+
+/* 桌面版收合：側邊欄隱藏，頂列的選單鈕用來展開 */
+@media (min-width: 861px) {
+  html.sb-collapsed .ta-sidebar { display: none; }
+  html.sb-collapsed .menu-toggle-btn { display: flex; }
+}
+@media (max-width: 860px) { #sidebar-collapse-btn { display: none; } }
+
+/* 主畫面完整頁面（專案、文件、Prompts） */
+.ta-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.ta-page[hidden] { display: none; }
+.ta-main.page-open > .ta-chat-scroll, .ta-main.page-open > .ta-input-dock { display: none; }
+.ta-page-inner { max-width: 880px; margin: 0 auto; padding: 24px 24px 48px; }
+.ta-page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.ta-page-title { flex: 1 1 auto; margin: 0; font-size: 1.35rem; font-weight: 600; color: var(--text); }
+.ta-page-search { flex: 0 1 260px; width: 260px; }
+.ta-page-list { display: flex; flex-direction: column; gap: 4px; }
+.ta-page-list .new-chat-btn { margin: 0 0 8px; align-self: flex-start; width: auto; border: 1px solid var(--line); }
+.ta-page-list .proj-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; padding: 0; }
+.ta-page-list .doc-item { padding: 10px 12px; border-bottom: 1px solid var(--line); border-radius: 0; }
+@media (max-width: 860px) {
+  .ta-page-inner { padding: 16px 14px 32px; }
+  .ta-page-head { flex-wrap: wrap; }
+  .ta-page-search { flex: 1 1 100%; width: 100%; order: 3; }
+}

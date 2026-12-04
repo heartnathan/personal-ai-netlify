@@ -56,14 +56,12 @@
     var historySearch = document.getElementById('history-search');
     if (historySearch) historySearch.addEventListener('input', function() { renderSidebar(this.value.trim()); });
     var sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
-    if (sidebarToggleBtn) sidebarToggleBtn.addEventListener('click', function() { toggleSidebar(true); });
+    if (sidebarToggleBtn) sidebarToggleBtn.addEventListener('click', function() { if (isDesktop()) setSidebarCollapsed(false); else toggleSidebar(true); });
     var sidebarCloseBtn = document.getElementById('sidebar-close-btn');
     if (sidebarCloseBtn) sidebarCloseBtn.addEventListener('click', function() { toggleSidebar(false); });
     var sidebarOverlay = document.getElementById('sidebar-overlay');
     if (sidebarOverlay) sidebarOverlay.addEventListener('click', function() { toggleSidebar(false); });
-    document.querySelectorAll('.sb-tab').forEach(function(t) {
-      t.addEventListener('click', function() { setSidebarView(this.getAttribute('data-view')); });
-    });
+    initSidebarLayout();
     document.addEventListener('click', function(e) {
       var n = e.target && e.target.closest ? e.target.closest('[data-open-settings]') : null;
       if (!n) return;

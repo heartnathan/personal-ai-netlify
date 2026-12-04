@@ -638,6 +638,8 @@
 
   /* ---------- sidebar view ---------- */
   function rerenderSidebar() {
+    // 新版版面：Prompts 在主畫面頁面顯示
+    if (typeof window.TA_PAGE_RERENDER === 'function') { window.TA_PAGE_RERENDER('prompts'); return; }
     var tab = document.getElementById('tab-prompts');
     var list = document.getElementById('history-list');
     if (tab && tab.classList.contains('active') && list) {

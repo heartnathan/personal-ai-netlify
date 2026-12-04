@@ -270,15 +270,15 @@ test('frontend: documents page groups documents into collapsible project folders
   try {
     await waitFor(() => JSON.parse(w.localStorage.getItem('ta_documents') || '[]').length === 4 && JSON.parse(w.localStorage.getItem('ta_projects') || '[]').length === 2)
     $('tab-docs').click()
-    await waitFor(() => w.document.querySelectorAll('#history-list .doc-folder').length === 3)
-    const folders = [...w.document.querySelectorAll('#history-list .doc-folder')]
+    await waitFor(() => w.document.querySelectorAll('#main-page-list .doc-folder').length === 3)
+    const folders = [...w.document.querySelectorAll('#main-page-list .doc-folder')]
     const info = folders.map((f) => [f.querySelector('.doc-folder-name').textContent, f.querySelector('.doc-folder-count').textContent, f.querySelectorAll('.doc-item').length])
     // 專案資料夾依專案清單順序，「未分類」永遠最後
     assert.deepEqual(info[2], ['未分類', '1', 1])
     assert.deepEqual(info.slice(0, 2).sort(), [['京都旅行', '2', 2], ['工作', '1', 1]].sort())
     assert.deepEqual([...folders[2].querySelectorAll('.doc-title')].map((el) => el.textContent), ['雜記'])
     // 預設：專案資料夾收合、未分類展開
-    const kyoto = w.document.querySelector('#history-list [data-folder="p1"]')
+    const kyoto = w.document.querySelector('#main-page-list [data-folder="p1"]')
     assert.equal(kyoto.classList.contains('open'), false)
     assert.equal(folders[2].classList.contains('open'), true)
     // 展開並記住狀態
@@ -288,29 +288,29 @@ test('frontend: documents page groups documents into collapsible project folders
     // 開啟文件：點文件會開 artifact（不丟錯）；刪除按鈕仍在
     assert.ok(kyoto.querySelector('[data-del-doc="d1"]'))
     // 搜尋：只顯示有符合的資料夾並自動展開
-    const search = $('history-search')
+    const search = $('main-page-search')
     search.value = '週會'
     search.dispatchEvent(new w.Event('input', { bubbles: true }))
-    await waitFor(() => w.document.querySelectorAll('#history-list .doc-folder').length === 1)
-    const only = w.document.querySelector('#history-list .doc-folder')
+    await waitFor(() => w.document.querySelectorAll('#main-page-list .doc-folder').length === 1)
+    const only = w.document.querySelector('#main-page-list .doc-folder')
     assert.equal(only.getAttribute('data-folder'), 'p2')
     assert.equal(only.classList.contains('open'), true)
     search.value = ''
     search.dispatchEvent(new w.Event('input', { bubbles: true }))
-    await waitFor(() => w.document.querySelectorAll('#history-list .doc-folder').length === 3)
+    await waitFor(() => w.document.querySelectorAll('#main-page-list .doc-folder').length === 3)
     // 重新渲染後保持展開狀態
-    assert.equal(w.document.querySelector('#history-list [data-folder="p1"]').classList.contains('open'), true)
+    assert.equal(w.document.querySelector('#main-page-list [data-folder="p1"]').classList.contains('open'), true)
     // 在「工作」資料夾新增 → 預設該專案
-    w.document.querySelector('#history-list [data-folder-add="p2"]').click()
+    w.document.querySelector('#main-page-list [data-folder-add="p2"]').click()
     assert.equal($('train-project').value, 'p2')
     $('train-title').value = '新筆記'
     $('train-content').value = '內容'
     $('save-knowledge-btn').click()
     const created = JSON.parse(w.localStorage.getItem('ta_documents')).find((d) => d.title === '新筆記')
     assert.equal(created.projectId, 'p2')
-    await waitFor(() => w.document.querySelector('#history-list [data-folder="p2"] .doc-folder-count')?.textContent === '2')
+    await waitFor(() => w.document.querySelector('#main-page-list [data-folder="p2"] .doc-folder-count')?.textContent === '2')
     // 未分類新增
-    w.document.querySelector('#history-list [data-folder-add="__none"]').click()
+    w.document.querySelector('#main-page-list [data-folder-add="__none"]').click()
     assert.equal($('train-project').value, '')
     // 知識庫視窗也依專案分組
     const groups = [...w.document.querySelectorAll('#knowledge-list-box .kb-group-title')].map((el) => el.textContent)

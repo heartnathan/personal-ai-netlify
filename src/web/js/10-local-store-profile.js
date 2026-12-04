@@ -101,6 +101,7 @@
     if (shareReadOnly) { shareReadOnly = false; history.replaceState({}, '', '/'); }
     currentChatId = Date.now().toString();
     chats[currentChatId] = { title: t('tempChat'), messages: [], ephemeral: true, projectId: currentProjectId };
+    closeMainPage(true);
     loadChatView();
     renderSidebar();
     updateTempBadge();

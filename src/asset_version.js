@@ -1,1 +1,1 @@
-export const ASSET_V = '2e7dbbde2d94'
+export const ASSET_V = '685d1659ee4d'

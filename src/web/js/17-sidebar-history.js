@@ -17,26 +17,199 @@
     return t('older');
   }
 
+  // sidebarView 現在代表「主畫面開著哪個完整頁面」：'chats' = 沒有開頁面（顯示聊天）。
+  // 側邊欄永遠顯示最近專案捷徑＋依日期分組的聊天記錄；專案／文件／Prompts 在主畫面開。
+  var MAIN_PAGES = ['projects', 'docs', 'prompts', 'artifacts'];
   function setSidebarView(view) {
+    if (MAIN_PAGES.indexOf(view) >= 0) openMainPage(view);
+    else closeMainPage();
+  }
+  function pageTitle(view) {
+    var nb = document.getElementById('tab-' + view);
+    var lbl = nb && nb.querySelector('span');
+    return (lbl && lbl.textContent) || (view === 'prompts' ? 'Prompts' : t(view));
+  }
+  function openMainPage(view) {
     sidebarView = view;
-    ['chats', 'projects', 'docs', 'artifacts', 'prompts'].forEach(function(v) {
+    var main = document.querySelector('.ta-main');
+    var page = document.getElementById('main-page');
+    MAIN_PAGES.forEach(function(v) {
       var el = document.getElementById('tab-' + v);
-      if (el) { if (v === view) el.classList.add('active'); else el.classList.remove('active'); }
+      if (el) { el.classList.toggle('active', v === view); if (v === view) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
     });
+    if (main) main.classList.add('page-open');
+    if (page) page.hidden = false;
+    var ttl = document.getElementById('main-page-title');
+    if (ttl) ttl.textContent = pageTitle(view);
+    var q = document.getElementById('main-page-search');
+    if (q) q.value = '';
+    if (window.innerWidth <= 860) toggleSidebar(false);
     if (view === 'artifacts') loadPublishedArtifacts();
     else renderSidebar();
   }
-
-  function renderSidebar(filterText) {
-    filterText = (filterText || (document.getElementById('history-search') && document.getElementById('history-search').value) || '').trim().toLowerCase();
-    var list = document.getElementById('history-list');
-    if (!list) return;
+  // noRender：呼叫端稍後自己會 renderSidebar（例如切換聊天）
+  function closeMainPage(noRender) {
+    var wasOpen = sidebarView !== 'chats';
+    sidebarView = 'chats';
+    var main = document.querySelector('.ta-main');
+    var page = document.getElementById('main-page');
+    if (main) main.classList.remove('page-open');
+    if (page) page.hidden = true;
+    MAIN_PAGES.forEach(function(v) {
+      var el = document.getElementById('tab-' + v);
+      if (el) { el.classList.remove('active'); el.removeAttribute('aria-current'); }
+    });
+    if (!noRender) renderSidebar();
+    if (wasOpen) { var pi = document.getElementById('prompt-input'); if (pi && window.innerWidth > 860) pi.focus(); }
+  }
+  function renderMainPage() {
+    var list = document.getElementById('main-page-list');
+    if (!list || sidebarView === 'chats') return;
+    var q = document.getElementById('main-page-search');
+    var filterText = ((q && q.value) || '').trim().toLowerCase();
     list.innerHTML = '';
     if (sidebarView === 'projects') return renderProjectsList(list, filterText);
     if (sidebarView === 'docs') return renderDocsList(list, filterText);
     if (sidebarView === 'artifacts') return renderArtifactsList(list, filterText);
-    if (sidebarView === 'prompts') { if (window.TAP) TAP.renderSidebar(list, filterText); return; }
-    renderHistoryList(list, filterText);
+    if (sidebarView === 'prompts') { if (window.TAP) TAP.renderSidebar(list, filterText); }
+  }
+  window.TA_PAGE_RERENDER = function(view) { if (sidebarView === view) renderMainPage(); };
+
+  function renderSidebar(filterText) {
+    filterText = (filterText || (document.getElementById('history-search') && document.getElementById('history-search').value) || '').trim().toLowerCase();
+    var list = document.getElementById('history-list');
+    if (list) {
+      list.innerHTML = '';
+      renderHistoryList(list, filterText);
+    }
+    renderMainPage();
+  }
+
+  // 側邊欄上方的最近專案捷徑（最多 5 個，依最近對話時間），完整清單在「專案」頁面
+  var RECENT_PROJECTS = 5;
+  function renderRecentProjects(list) {
+    if (!Array.isArray(projects) || !projects.length) return;
+    var last = {};
+    Object.keys(chats).forEach(function(k) {
+      var c = chats[k];
+      if (c && c.projectId) last[c.projectId] = Math.max(last[c.projectId] || 0, Number((c.updatedAt || c.updated)) || Number(k) || 0);
+    });
+    var recent = projects.filter(Boolean).slice().sort(function(a, b) { return (last[b.id] || 0) - (last[a.id] || 0); }).slice(0, RECENT_PROJECTS);
+    var h = document.createElement('div');
+    h.className = 'history-section-title sb-section-head';
+    h.innerHTML = '<span>' + escapeHtml(t('projects')) + '</span>' +
+      (projects.length > RECENT_PROJECTS ? '<button type="button" class="sb-section-link" id="recent-projects-all">' + escapeHtml(t('seeAll')) + '</button>' : '');
+    list.appendChild(h);
+    var all = h.querySelector('#recent-projects-all');
+    if (all) all.onclick = function() { openMainPage('projects'); };
+    recent.forEach(function(p) {
+      var item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'history-item proj-shortcut' + (p.id === currentProjectId ? ' active' : '');
+      item.setAttribute('data-proj-shortcut', p.id);
+      item.title = p.name || '';
+      item.innerHTML = PROJ_ICON + '<span class="history-title">' + escapeHtml(p.name || '—') + '</span>';
+      item.onclick = function() { switchProject(p.id); if (window.innerWidth <= 860) toggleSidebar(false); };
+      list.appendChild(item);
+    });
+  }
+
+  // ---- 側邊欄：桌面版收合與拖曳調整寬度（存在 localStorage）----
+  var SB_MIN = 220, SB_MAX = 480;
+  function isDesktop() { return window.innerWidth > 860; }
+  function setSidebarCollapsed(on) {
+    document.documentElement.classList.toggle('sb-collapsed', !!on);
+    try { if (on) localStorage.setItem('ta_sb_collapsed', '1'); else localStorage.removeItem('ta_sb_collapsed'); } catch(e) {}
+  }
+  function setSidebarWidth(px, save) {
+    var w = Math.max(SB_MIN, Math.min(SB_MAX, Math.round(px)));
+    document.documentElement.style.setProperty('--sb', w + 'px');
+    if (save) { try { localStorage.setItem('ta_sb_width', String(w)); } catch(e) {} }
+    return w;
+  }
+  function resetSidebarWidth() {
+    document.documentElement.style.removeProperty('--sb');
+    try { localStorage.removeItem('ta_sb_width'); } catch(e) {}
+  }
+  function showHistorySearch(focus) {
+    var box = document.getElementById('history-search-box');
+    var btn = document.getElementById('history-search-btn');
+    if (box) box.hidden = false;
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    var inp = document.getElementById('history-search');
+    if (focus && inp) inp.focus();
+  }
+  function hideHistorySearch() {
+    var box = document.getElementById('history-search-box');
+    var btn = document.getElementById('history-search-btn');
+    var inp = document.getElementById('history-search');
+    if (inp && inp.value) { inp.value = ''; renderSidebar(''); }
+    if (box) box.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  var sidebarLayoutReady = false;
+  function initSidebarLayout() {
+    if (sidebarLayoutReady) return; // 初始化可能被呼叫兩次（DOMContentLoaded＋load），避免重複掛事件
+    sidebarLayoutReady = true;
+    try {
+      if (localStorage.getItem('ta_sb_collapsed') === '1') document.documentElement.classList.add('sb-collapsed');
+      var sw = Number(localStorage.getItem('ta_sb_width'));
+      if (sw) setSidebarWidth(sw, false);
+    } catch(e) {}
+    var collapseBtn = document.getElementById('sidebar-collapse-btn');
+    if (collapseBtn) collapseBtn.addEventListener('click', function() {
+      if (isDesktop()) setSidebarCollapsed(true); else toggleSidebar(false);
+    });
+    var searchBtn = document.getElementById('history-search-btn');
+    if (searchBtn) searchBtn.addEventListener('click', function() {
+      var box = document.getElementById('history-search-box');
+      if (box && !box.hidden) hideHistorySearch(); else showHistorySearch(true);
+    });
+    var hs = document.getElementById('history-search');
+    if (hs) hs.addEventListener('keydown', function(e) { if (e.key === 'Escape') { e.preventDefault(); hideHistorySearch(); } });
+    document.querySelectorAll('.sb-nav-btn').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var v = b.getAttribute('data-page');
+        if (sidebarView === v) closeMainPage(); else openMainPage(v);
+      });
+    });
+    var pq = document.getElementById('main-page-search');
+    if (pq) pq.addEventListener('input', renderMainPage);
+    var pc = document.getElementById('main-page-close');
+    if (pc) pc.addEventListener('click', function() { closeMainPage(); });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && sidebarView !== 'chats' && !document.querySelector('dialog[open], .modal.open, .tap-dialog[open]')) closeMainPage();
+    });
+    var rz = document.getElementById('sb-resizer');
+    var sb = document.getElementById('sidebar');
+    if (rz && sb) {
+      var dragging = false;
+      rz.addEventListener('pointerdown', function(e) {
+        if (!isDesktop()) return;
+        dragging = true;
+        try { rz.setPointerCapture(e.pointerId); } catch(err) {}
+        document.documentElement.classList.add('sb-resizing');
+        e.preventDefault();
+      });
+      rz.addEventListener('pointermove', function(e) {
+        if (!dragging) return;
+        setSidebarWidth(e.clientX - sb.getBoundingClientRect().left, false);
+      });
+      var end = function(e) {
+        if (!dragging) return;
+        dragging = false;
+        document.documentElement.classList.remove('sb-resizing');
+        setSidebarWidth(sb.getBoundingClientRect().width, true);
+      };
+      rz.addEventListener('pointerup', end);
+      rz.addEventListener('pointercancel', end);
+      rz.addEventListener('dblclick', resetSidebarWidth);
+      rz.addEventListener('keydown', function(e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        setSidebarWidth(sb.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 16 : -16), true);
+      });
+    }
   }
 
   async function loadPublishedArtifacts() {
@@ -205,6 +378,7 @@
         '<button type="button" class="hist-bar-btn" id="clear-project-filter">' + escapeHtml(pt('exit')) + '</button>';
       list.appendChild(bar);
     }
+    if (!currentProjectId && !showArchived && !filterText) renderRecentProjects(list);
     if (!keys.length) {
       var emptyH = document.createElement('div');
       emptyH.className = 'empty-side';
@@ -255,6 +429,7 @@
           if (window.innerWidth <= 860) toggleSidebar(false);
           return;
         }
+        closeMainPage(true);
         currentChatId = k;
         loadChatView();
         renderSidebar();
